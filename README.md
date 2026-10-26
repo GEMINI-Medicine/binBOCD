@@ -1,0 +1,165 @@
+# binBOCD: Bayesian Online Changepoint Detection for Binomial Data
+
+An R implementation of Bayesian Online Changepoint Detection (BOCD) for binomial data with a beta prior. The derivation follows the general BOCD framework introduced by [Adams & MacKay (2007)](https://arxiv.org/pdf/0710.3742), specialized here to the beta-binomial model.
+
+## Overview
+
+BOCD detects abrupt changes of the generative parameter of sequential data. The detection is online, meaning the computation at time $t$ only depends on observations up until $t$. In this beta-binomial implementation, BOCD targets changes in $p_t$ in
+
+$$
+Y_t \sim \text{Binomial}(N_t, p_t), \quad 1 \leq t \leq T,
+$$
+
+where $Y_t, N_t$ are observed and can vary.
+
+This implementation specializes BOCD to binomial data because many real-world sequential data appears in the form of proportions or rates, this naturally invites changepoint detection on the underlying mean parameter.
+
+![Simulated binomial data with changepoints](examples/simulated_data.png)
+
+Sometimes the data is noisy, making it difficult to identify changepoints by human eyes or reach a consensus on where exactly the changepoint lies. This is where BOCD becomes attractive because it offers quantitative evidence for these questions. Specifically, the framework in [Adams &amp; MacKay (2007)](https://arxiv.org/pdf/0710.3742) enables us to calculate the following quantities:
+
+- Posterior run length probability:
+
+$$
+\mathbb{P}(r_t\mid y_{1:t}), \quad 0 \leq r_t \leq t-1
+$$
+
+- Posterior estimate of $p_t$:
+
+$$
+\mathbb{E}[p_t\mid y_{1:t}].
+$$
+
+The posterior run length probability at $r_t=0$ reveals the changepoint signal at a given time $t$. The posterior estimate of $p_t$ shows how incoming data changes the overall expectation of the mean parameter.
+
+## Simulated Example
+
+The following example simulates a sequence of binomial observations with two changepoints.
+
+```r
+set.seed(123)
+T <- 300
+N <- rpois(T, 100)
+p <- c(
+    rep(0.3, 100),
+    rep(0.8, 50), # 1st changepoint at t=101
+    rep(0.5, 150) # 2nd changepoint at t=151
+)
+Y <- rbinom(T, N, p)
+```
+
+Result:
+
+![Simulated BOCD example](examples/simulated_example.png)
+In this simulation, the run-length posterior resets sharply at the two true changepoints, $t=101, 151$, while remaining concentrated along increasing run lengths within each stationary segment. This pattern is consistent with the underlying data generating mechanism.
+
+## Usage
+
+To run the binomial BOCD algorithm, a model needs to be initiated before calling the algorithm:
+
+```r
+hazard <- 0.01
+model <- BinomialUnknownMean(a0 = 1, b0 = 1)
+bocd_result <- bocd_binomial(Y, N, model, hazard)
+```
+
+**Inputs**
+
+| Argument   | Description                                                                                                        |
+| :--------- | :----------------------------------------------------------------------------------------------------------------- |
+| `hazard`   | Constant changepoint hazard                                                                                        |
+| `a0`, `b0` | Hyperparameters that characterize prior knowledge of $p$ before observing data: $p_0 \sim \mathrm{Beta}(a_0, b_0)$ |
+| `model`    | Beta-binomial model                                                                                                |
+| `Y`        | Vector of observed success counts                                                                                  |
+| `N`        | Vector of total counts                                                                                             |
+
+**Outputs**
+
+| Output                 | Description                      |
+| :--------------------- | :------------------------------- |
+| `RL_posterior`         | Posterior run-length probability |
+| `expected_posterior_p` | Posterior estimate of $p_t$      |
+
+## Method
+
+The setup is
+
+$$
+Y_t \sim \text{Binomial}(p_t, N_t), \quad p_t \sim \text{Beta}(a_t, b_t), \quad 1 \leq t \leq T.
+$$
+
+The beta-binomial conjugate pair enables a closed-form expression for the posterior predictive probability
+
+$$
+\mathbb{P}(y_t|r_{t-1},y_{1:t-1}).
+$$
+
+BOCD utilizes this information to recursively compute and update the posterior run length probability at any given $t$,
+
+```math
+\mathbb{P}(r_t, y_{1:t})
+=
+\sum_{r_{t-1}}
+\underbrace{\mathbb{P}(r_t \mid r_{t-1})}_{\text{hazard function}}
+\underbrace{\mathbb{P}(y_t \mid r_{t-1}, y_{1:t-1})}_{\text{posterior predictive}}
+\underbrace{\mathbb{P}(r_{t-1}, y_{1:t-1})}_{\text{previous iteration}}.
+```
+
+For the full derivation and implementation details, please refer to the [Technical Note](./technical_note/technical_note.pdf).
+
+## Repository Structure
+
+```
+binBOCD/
+├── R/
+│   ├── binomial_BOCD.R
+│   └── utilities.R
+├── examples/
+│   ├── simulated_example.R
+|   ├── simulated_data.png
+│   └── simulated_example.png
+├── technical_note/
+│   └── technical_note.pdf
+├── README.md
+├── LICENSE.md
+└── THIRD_PARTY_LICENSES
+```
+
+## Execution Requirements
+
+Run
+
+```{r}
+source("R/binomial_BOCD.R")
+source("R/utilities.R")
+```
+
+Ensure the following R packages are installed as dependencies
+
+```
+# For BOCD execution:
+- VGAM
+- dplyr
+
+# For plotting results:
+- ggplot2
+- patchwork
+```
+
+## References
+
+Adams, R. P., & MacKay, D. J. (2007). Bayesian online changepoint detection. _arXiv preprint arXiv:0710.3742_.
+
+## Acknowledgements
+
+binBOCD was developed by [Katrina S. Sha](https://github.com/katrinasha) during her internship and
+subsequent research visitor appointment with GEMINI at Unity Health
+Toronto, with supervision and support from the GEMINI Data Operations
+and Analytics team.
+
+The computational structure of the BOCD recursion was adapted from
+[Gregory Gundersen's Python implementation](https://github.com/gwgundersen/bocd),
+distributed under the BSD 3-Clause License. The beta-binomial
+specialization, corresponding derivation, and R implementation were
+developed as part of this project. See [THIRD_PARTY_LICENSES](./THIRD_PARTY_LICENSES)
+for details.
