@@ -16,7 +16,12 @@ library(VGAM)
 
 log_sum_exp <- function(x) {
   m <- max(x)
-  m + log(sum(exp(x - m))) # log sum of conditional probability --> log(marginal)
+  # Return infinite maxima directly to avoid NaN from Inf - Inf.
+  if (!is.finite(m)) {
+      return(m)
+  }
+  # Return regular summation.
+  m + log(sum(exp(x - m)))
 }
 
 #' Validate Beta prior parameters
