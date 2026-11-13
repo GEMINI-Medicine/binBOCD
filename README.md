@@ -24,9 +24,7 @@ $$
 \mathbb{P}(r_t\mid y_{1:t}), \quad 0 \leq r_t \leq t
 $$
 
-We use $\mathbb{P}(r_t=1\mid y_{1:t})$ as the changepoint signal. It represents the evidence that supports $y_t$ starting a new run length segment.
-
-Note, $r_t=0$ means the run length segment resets at $t$. A zero run length contains no data, so it has not taken into account $y_t$ to quantify evidence of changepoint at $t$. In our implementation, $\mathbb{P}(r_t=0\mid y_{1:t})$ always equals the constant hazard $H$.
+We use $\mathbb{P}(r_t=1\mid y_{1:t})$ as the changepoint signal. It represents the evidence that supports $y_t$ starting a new run length segment. (Note: $r_t=0$ means the run length segment resets at $t$. A zero run length contains no data, so it has not taken into account $y_t$ to quantify evidence of changepoint at $t$. In our implementation, $\mathbb{P}(r_t=0\mid y_{1:t})$ always equals the constant hazard $H$.)
 
 - Posterior estimate of $p_t$:
 
@@ -88,7 +86,20 @@ bocd_result <- bocd_binomial(Y, N, model, hazard)
 
 Note on `RL_posterior`:
 
-- Structure: Row $t$ of `RL_posterior` contains $P(r_t|y_{1:t})$ for $0 \leq r_t \leq t$. It is the run length posterior after observing $y_t$. Column "RL = r" corresponds to $r_t=r$. For $r_t\geq 1$, the run length counts observations in the current segment, including $y_t$. So $r_t=1$ corresponds to the case that $y_t$ is a changepoint that resets the previous segment state. The first observation in the sequence, $y_1$, starts a segment by construction and is excluded from changepoint assessment.
+- Structure: For $T>2$,
+
+```math
+\begin{array}{c|ccccc}
+ & r_t=0 & r_t=1 & r_t=2 & \cdots & r_t=T \\
+\hline
+t=1 & H & 1-H & 0 & \cdots & 0 \\
+t=2 & H & \ast & \ast & \cdots & 0 \\
+\vdots & \vdots & \vdots & \vdots & \ddots & \vdots \\
+t=T & H & \ast & \ast & \cdots & \ast
+\end{array}
+```
+
+Row $t$ contains $P(r_t|y_{1:t})$ for $0 \leq r_t \leq t$. It is the run length posterior **after** observing $y_t$. Column "RL = r" corresponds to $r_t=r$. At $r_t=0$, it can be shown that the run length posterior probability is always $H$. For $r_t\geq 1$, the run length counts observations in the current segment, including $y_t$. So $r_t=1$ corresponds to the case that $y_t$ is a changepoint that resets the previous segment state.
 
 - **Memory usage: For long sequences, ensure sufficient memory is available and expect higher memory usage during computation.** `RL_posterior` is a dense $T \times (T+1)$ matrix, so memory usage grows at $O(T^2)$ with sequence length.
 
@@ -155,7 +166,7 @@ binBOCD/
 │   └── utilities.R
 ├── examples/
 │   ├── simulated_example.R
-|   ├── simulated_data.png
+│   ├── simulated_data.png
 │   └── simulated_example.png
 ├── technical_note/
 │   └── technical_note.pdf
@@ -168,7 +179,7 @@ binBOCD/
 
 The BOCD algorithm requires no additional packages. To execute, simply run
 
-```{r}
+```r
 source("R/binomial_BOCD.R")
 source("R/utilities.R") # for plotting results
 ```
