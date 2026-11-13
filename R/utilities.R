@@ -80,7 +80,7 @@ make_binomial_plot <- function(N, Y, p, expected_p, changepoint = numeric(0)) {
                 ),
                 color = "red",
                 linewidth = 1,
-                show.legend = TRUE
+                key_glyph = "path"
             ) +
             scale_linetype_manual(
                 values = c(
@@ -102,31 +102,31 @@ make_RL_posterior_plot <- function(
 
     # bocd_binomial() returns a T x (T + 1) matrix:
     # rows:    time t = 1, ..., T
-    # columns: hazard, RL = 0, ..., T - 1
+    # columns: RL = 0, ..., T
     if (ncol(R) != T + 1) {
         stop(
             paste0(
                 "bocd_RL_posterior must have T rows and ",
-                "T + 1 columns: hazard followed by RL = 0, ..., T - 1."
+                "T + 1 columns: RL = 0, ..., T."
             )
         )
     }
 
-    # Remove the hazard column.
+    # Remove the reset-state column, whose probability equals the hazard.
     RL_posterior <- R[, -1, drop = FALSE]
 
     # RL_posterior is now T x T:
     # rows:    t = 1, ..., T
-    # columns: RL = 0, ..., T - 1
+    # columns: RL = 1, ..., T
     posterior_df <- data.frame(
         time = rep(seq_len(T), each = T),
-        run_length = rep(0:(T - 1), times = T),
+        run_length = rep(1:T, times = T),
         posterior_probability = as.vector(t(RL_posterior))
     )
 
-    # Remove structurally impossible run lengths.
+    # Remove structurally 0 posterior run length probabilities.
     posterior_df <- posterior_df[
-        posterior_df$run_length <= posterior_df$time - 1,
+        posterior_df$run_length <= posterior_df$time,
     ]
 
     p2 <- ggplot(
@@ -153,7 +153,11 @@ make_RL_posterior_plot <- function(
             expand = c(0, 0)
         ) +
         scale_y_continuous(
-            limits = c(-0.5, T - 0.5),
+            limits = c(0.5, T + 0.5),
+            breaks = function(limits) {
+                ticks <- pretty(c(1, T))
+                sort(unique(c(1, ticks[ticks >= 1 & ticks <= T])))
+            },
             expand = c(0, 0)
         ) +
         theme_minimal()
