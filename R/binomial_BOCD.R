@@ -14,32 +14,6 @@
 library(dplyr)
 library(VGAM)
 
-log_sum_exp <- function(x) {
-  m <- max(x)
-  # Return infinite maxima directly to avoid NaN from Inf - Inf.
-  if (!is.finite(m)) {
-      return(m)
-  }
-  # Return regular summation.
-  m + log(sum(exp(x - m)))
-}
-
-#' Validate Beta prior parameters
-#'
-#' @param a0 Finite positive numeric scalar for the Beta shape parameter a.
-#' @param b0 Finite positive numeric scalar for the Beta shape parameter b.
-#' @return Invisibly returns TRUE if valid; otherwise stops with a descriptive error.
-validate_beta_prior <- function(a0, b0) {
-    if (!is.numeric(a0) || length(a0) != 1L || !is.finite(a0) || a0 <= 0) {
-        stop("`a0` must be a finite positive numeric scalar.", call. = FALSE)
-    }
-    if (!is.numeric(b0) || length(b0) != 1L || !is.finite(b0) || b0 <= 0) {
-        stop("`b0` must be a finite positive numeric scalar.", call. = FALSE)
-    }
-
-    invisible(TRUE)
-}
-
 BinomialUnknownMean <- function(a0, b0) {
     validate_beta_prior(a0, b0)
 
@@ -77,51 +51,15 @@ BinomialUnknownMean <- function(a0, b0) {
     )
 }
 
-#' Validate binomial BOCD observations and hazard
-#'
-#' Checks that Y and N are nonempty numeric vectors of equal length containing
-#' finite integer-valued counts satisfying 0 <= Y <= N. Zero trials are allowed.
-#' The hazard must be a finite numeric scalar strictly between 0 and 1.
-#'
-#' @param Y Vector of observed success counts.
-#' @param N Vector of total trial counts corresponding to Y.
-#' @param hazard Constant probability of a changepoint between observations.
-#' @return Invisibly returns TRUE if valid; otherwise stops with a descriptive error.
-#' @examples
-#' validate_bocd_inputs(Y = c(0, 2), N = c(0, 3), hazard = 0.01)
-validate_bocd_inputs <- function(Y, N, hazard) {
-    if (!is.numeric(Y) || !is.null(dim(Y)) ||
-        !is.numeric(N) || !is.null(dim(N))) {
-        stop("`Y` and `N` must be numeric vectors.", call. = FALSE)
-    }
-    if (length(Y) == 0L || length(Y) != length(N)) {
-        stop("`Y` and `N` must be nonempty vectors of equal length.", call. = FALSE)
-    }
-    if (any(!is.finite(Y)) || any(!is.finite(N))) {
-        stop("`Y` and `N` must contain only finite values (no NA, NaN, or Inf).", call. = FALSE)
-    }
-    if (any(Y != floor(Y)) || any(N != floor(N))) {
-        stop("`Y` and `N` must contain integer-valued counts.", call. = FALSE)
-    }
-    if (any(N < 0) || any(Y < 0) || any(Y > N)) {
-        stop("Counts must satisfy 0 <= Y <= N at every observation.", call. = FALSE)
-    }
-    if (!is.numeric(hazard) || length(hazard) != 1L ||
-        !is.finite(hazard) || hazard <= 0 || hazard >= 1) {
-        stop("`hazard` must be a finite numeric scalar strictly between 0 and 1.", call. = FALSE)
-    }
-
-    invisible(TRUE)
-}
-
-# core algorithm
+# Core algorithm
+# Refer to technical_note.pdf for explanation of the algorithm and the notation used in the code.
 bocd_binomial <- function(Y, N, model, hazard) {
     validate_bocd_inputs(Y, N, hazard)
 
     T <- length(Y)
     log_R <- matrix(-Inf, T + 1, T + 1)
     log_R[1, 1] <- 0
-    colnames(log_R) <- c("hazard", paste0("RL = ", (0:(T - 1))))
+    colnames(log_R) <- paste0("RL = ", (0:T))
     rownames(log_R) <- paste0("t = ", (0:T))
     log_message <- 0
     log_H <- log(hazard)
@@ -159,6 +97,69 @@ bocd_binomial <- function(Y, N, model, hazard) {
         # Step 7: Carry over the joint probability to the next iteration.
         log_message <- new_log_joint
     }
-    R <- exp(log_R)[2:(T + 1), ] # Remove dummy row at t = 0
+    R <- exp(log_R)[2:(T + 1), , drop = FALSE] # Remove dummy row at t = 0
     list(RL_posterior = R, expected_posterior_p = expected_posterior_p)
+}
+
+log_sum_exp <- function(x) {
+  m <- max(x)
+  # Return infinite maxima directly to avoid NaN from Inf - Inf.
+  if (!is.finite(m)) {
+      return(m)
+  }
+  # Return regular summation.
+  m + log(sum(exp(x - m)))
+}
+
+#' Validate Beta prior parameters
+#'
+#' @param a0 Finite positive numeric scalar for the Beta shape parameter a.
+#' @param b0 Finite positive numeric scalar for the Beta shape parameter b.
+#' @return Invisibly returns TRUE if valid; otherwise stops with a descriptive error.
+validate_beta_prior <- function(a0, b0) {
+    if (!is.numeric(a0) || length(a0) != 1L || !is.finite(a0) || a0 <= 0) {
+        stop("`a0` must be a finite positive numeric scalar.", call. = FALSE)
+    }
+    if (!is.numeric(b0) || length(b0) != 1L || !is.finite(b0) || b0 <= 0) {
+        stop("`b0` must be a finite positive numeric scalar.", call. = FALSE)
+    }
+
+    invisible(TRUE)
+}
+
+#' Validate binomial BOCD observations and hazard
+#'
+#' Checks that Y and N are nonempty numeric vectors of equal length containing
+#' finite integer-valued counts satisfying 0 <= Y <= N. Zero trials are allowed.
+#' The hazard must be a finite numeric scalar strictly between 0 and 1.
+#'
+#' @param Y Vector of observed success counts.
+#' @param N Vector of total trial counts corresponding to Y.
+#' @param hazard Constant probability of a changepoint between observations.
+#' @return Invisibly returns TRUE if valid; otherwise stops with a descriptive error.
+#' @examples
+#' validate_bocd_inputs(Y = c(0, 2), N = c(0, 3), hazard = 0.01)
+validate_bocd_inputs <- function(Y, N, hazard) {
+    if (!is.numeric(Y) || !is.null(dim(Y)) ||
+        !is.numeric(N) || !is.null(dim(N))) {
+        stop("`Y` and `N` must be numeric vectors.", call. = FALSE)
+    }
+    if (length(Y) == 0L || length(Y) != length(N)) {
+        stop("`Y` and `N` must be nonempty vectors of equal length.", call. = FALSE)
+    }
+    if (any(!is.finite(Y)) || any(!is.finite(N))) {
+        stop("`Y` and `N` must contain only finite values (no NA, NaN, or Inf).", call. = FALSE)
+    }
+    if (any(Y != floor(Y)) || any(N != floor(N))) {
+        stop("`Y` and `N` must contain integer-valued counts.", call. = FALSE)
+    }
+    if (any(N < 0) || any(Y < 0) || any(Y > N)) {
+        stop("Counts must satisfy 0 <= Y <= N at every observation.", call. = FALSE)
+    }
+    if (!is.numeric(hazard) || length(hazard) != 1L ||
+        !is.finite(hazard) || hazard <= 0 || hazard >= 1) {
+        stop("`hazard` must be a finite numeric scalar strictly between 0 and 1.", call. = FALSE)
+    }
+
+    invisible(TRUE)
 }
