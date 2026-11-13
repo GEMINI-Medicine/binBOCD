@@ -11,9 +11,6 @@
 # This implementation extends that structure to the beta-binomial model for
 # sequential binomial observations.
 
-library(dplyr)
-library(VGAM)
-
 BinomialUnknownMean <- function(a0, b0) {
     validate_beta_prior(a0, b0)
 
@@ -31,7 +28,7 @@ BinomialUnknownMean <- function(a0, b0) {
             posterior_b_tm1 <- self$running_b
 
             # Eq. (2)
-            log_pred_prob_by_RL_at_t <- VGAM::dbetabinom.ab(x = y_t, size = N_t, shape1 = posterior_a_tm1, shape2 = posterior_b_tm1, log = TRUE)
+            log_pred_prob_by_RL_at_t <- dbetabinom_ab(x = y_t, size = N_t, shape1 = posterior_a_tm1, shape2 = posterior_b_tm1, log = TRUE)
             return(log_pred_prob_by_RL_at_t)
         },
 
@@ -109,6 +106,18 @@ log_sum_exp <- function(x) {
   }
   # Return regular summation.
   m + log(sum(exp(x - m)))
+}
+
+dbetabinom_ab <- function(x, size, shape1, shape2, log = FALSE) {
+    # Compute the beta-binomial probability mass function
+    # using the formula:
+    # Pr(X = x) = choose(size, x) * B(x + shape1, size - x + shape2) / B(shape1, shape2)
+    log_prob <- lchoose(size, x) + lbeta(x + shape1, size - x + shape2) - lbeta(shape1, shape2)
+    if (log) {
+        return(log_prob)
+    } else {
+        return(exp(log_prob))
+    }
 }
 
 #' Validate Beta prior parameters

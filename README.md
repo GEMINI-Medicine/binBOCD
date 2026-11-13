@@ -162,21 +162,16 @@ binBOCD/
 
 ## Execution Requirements
 
-Run
+The BOCD algorithm requires no additional packages. To execute, simply run
 
 ```{r}
 source("R/binomial_BOCD.R")
-source("R/utilities.R")
+source("R/utilities.R") # for plotting results
 ```
 
-Ensure the following R packages are installed as dependencies
+To plot the results, install the following packages:
 
 ```
-# For BOCD execution:
-- VGAM
-- dplyr
-
-# For plotting results:
 - ggplot2
 - patchwork
 ```
