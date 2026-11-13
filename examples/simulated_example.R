@@ -1,3 +1,5 @@
+# Simulated BOCD Example
+# Run this script from the repository root directory.
 source("R/binomial_BOCD.R")
 source("R/utilities.R")
 
@@ -16,6 +18,22 @@ p <- c(
     rep(0.5, 150)
 )
 Y <- rbinom(T, N, p)
+
+# Visualize the data
+p_data <- make_binomial_plot(
+    N = N,
+    Y = Y,
+    p = p,
+    expected_p = rep(NA, T)
+)
+ggsave(
+    filename = "examples/simulated_data.png",
+    plot = p_data,
+    width = 10,
+    height = 6,
+    units = "in",
+    dpi = 300
+)
 
 # Step 2: Run the BOCD algorithm on the simulated data.
 #   Use a constant hazard function with hazard = 0.01.

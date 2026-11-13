@@ -1,10 +1,10 @@
 library(ggplot2)
 library(patchwork)
 
-make_binomial_plot <- function(N, Y, p, expected_p, changepoint = numeric(0)) {
+make_binomial_plot <- function(N, Y, p, expected_p = NA, changepoint = numeric(0)) {
     if (!(length(N) == length(Y) &&
-          length(Y) == length(p) &&
-          length(p) == length(expected_p))) {
+        length(Y) == length(p) &&
+        length(p) == length(expected_p))) {
         stop("N, Y, p, and expected_p must have the same length.")
     }
 
@@ -12,9 +12,12 @@ make_binomial_plot <- function(N, Y, p, expected_p, changepoint = numeric(0)) {
         time = seq_along(N),
         N = N,
         Y = Y,
-        p = p,
-        expected_p = expected_p
+        p = p
     )
+
+    if (!is.na(expected_p[1])) {
+        df$expected_p <- expected_p
+    }
 
     max_N <- max(df$N, na.rm = TRUE)
 
@@ -25,15 +28,12 @@ make_binomial_plot <- function(N, Y, p, expected_p, changepoint = numeric(0)) {
             aes(y = p * max_N, color = "True p"),
             linewidth = 1
         ) +
-        geom_line(
-            aes(
-                y = expected_p * max_N,
-                color = "Posterior expectation of p"
-            ),
-            linewidth = 1
-        ) +
         scale_x_continuous(
             limits = c(0.5, length(N) + 0.5),
+            breaks = function(limits) {
+                ticks <- pretty(c(1, length(N)))
+                sort(unique(c(1, ticks[ticks >= 1 & ticks <= length(N)])))
+            },
             expand = c(0, 0)
         ) +
         scale_y_continuous(
@@ -65,6 +65,14 @@ make_binomial_plot <- function(N, Y, p, expected_p, changepoint = numeric(0)) {
             x = "Time"
         ) +
         theme_minimal()
+
+    if (!is.na(expected_p[1])) {
+        p1 <- p1 +
+            geom_line(
+                aes(y = expected_p * max_N, color = "Posterior expectation of p"),
+                linewidth = 1
+            )
+    }
 
     if (length(changepoint) > 0) {
         changepoint_df <- data.frame(
