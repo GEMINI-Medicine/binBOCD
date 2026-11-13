@@ -86,7 +86,11 @@ bocd_result <- bocd_binomial(Y, N, model, hazard)
 | `RL_posterior`         | Posterior run-length probability |
 | `expected_posterior_p` | Posterior estimate of $p_t$      |
 
-Row $t$ of `RL_posterior` contains the run length posterior after observing $y_t$. Column "RL = r" corresponds to $r_t=r$. For $r_t\geq 1$, the run length counts observations in the current segment, including $y_t$. So $r_t=1$ corresponds to the case that $y_t$ is a changepoint that resets the previous segment state. The first observation in the sequence, $y_1$, starts a segment by construction and is excluded from changepoint assessment.
+Note on `RL_posterior`:
+
+- Structure: Row $t$ of `RL_posterior` contains $P(r_t|y_{1:t})$ for $0 \leq r_t \leq t$. It is the run length posterior after observing $y_t$. Column "RL = r" corresponds to $r_t=r$. For $r_t\geq 1$, the run length counts observations in the current segment, including $y_t$. So $r_t=1$ corresponds to the case that $y_t$ is a changepoint that resets the previous segment state. The first observation in the sequence, $y_1$, starts a segment by construction and is excluded from changepoint assessment.
+
+- **Memory usage: For long sequences, ensure sufficient memory is available and expect higher memory usage during computation.** `RL_posterior` is a dense $T \times (T+1)$ matrix, so memory usage grows at $O(T^2)$ with sequence length.
 
 ## Method
 
