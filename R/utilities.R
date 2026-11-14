@@ -1,6 +1,32 @@
 library(ggplot2)
 library(patchwork)
 
+#' Plot binomial observations and success probabilities
+#'
+#' Displays trial and success counts as bars, with true and estimated success
+#' probabilities shown on a secondary axis. Requires ggplot2.
+#'
+#' @param N Numeric vector of trial counts.
+#' @param Y Numeric vector of success counts, same length as `N`.
+#' @param p Numeric vector of true success probabilities, same length as `N`.
+#' @param expected_p Numeric vector of posterior mean success probabilities,
+#'   same length as `N`. To omit this line, supply `rep(NA_real_, length(N))`.
+#'   The scalar default `NA` satisfies the length check only for one observation.
+#' @param changepoint Numeric vector of observation indices marking the first
+#'   observation of each new segment. Defaults to no markers.
+#'
+#' @return A ggplot object with count bars, probability lines, and optional
+#'   dashed vertical lines marking true changepoints.
+#'
+#' @seealso [make_RL_posterior_plot()], [make_bocd_plot()]
+#'
+#' @examples
+#' make_binomial_plot(
+#'     N = c(10, 10, 10), Y = c(2, 3, 8), p = c(0.3, 0.3, 0.8),
+#'     expected_p = rep(NA_real_, 3), changepoint = 3
+#' )
+#'
+#' @export
 make_binomial_plot <- function(N, Y, p, expected_p = NA, changepoint = numeric(0)) {
     if (!(length(N) == length(Y) &&
         length(Y) == length(p) &&
@@ -101,6 +127,31 @@ make_binomial_plot <- function(N, Y, p, expected_p = NA, changepoint = numeric(0
     p1
 }
 
+#' Plot the BOCD run length posterior
+#'
+#' Displays a heatmap of posterior probabilities for positive run lengths.
+#' The reset state (`r_t = 0`) is omitted, and unreachable states (`r_t > t`)
+#' are excluded. The remaining probabilities are not renormalized.
+#' Requires ggplot2.
+#'
+#' @param bocd_RL_posterior A T x (T + 1) matrix returned as `RL_posterior`
+#'   by [bocd_binomial()]. Row t corresponds to observation t; column r + 1
+#'   contains the posterior probability of run length r, for r = 0, ..., T.
+#' @param changepoint Numeric vector of observation indices marking the first
+#'   observation of each new run length segment. Defaults to no markers.
+#'
+#' @return A ggplot heatmap with time on the x-axis, run length on the y-axis
+#'   (starting at 1), and optional dashed vertical lines marking true
+#    changepoints.
+#'
+#' @seealso [bocd_binomial()], [make_binomial_plot()], [make_bocd_plot()]
+#'
+#' @examples
+#' res <- bocd_binomial(c(2, 3, 8), c(10, 10, 10),
+#'                      BinomialUnknownMean(1, 1), hazard = 0.01)
+#' make_RL_posterior_plot(res$RL_posterior, changepoint = 3)
+#'
+#' @export
 make_RL_posterior_plot <- function(
     bocd_RL_posterior,
     changepoint = numeric(0)
@@ -108,9 +159,7 @@ make_RL_posterior_plot <- function(
     R <- as.matrix(bocd_RL_posterior)
     T <- nrow(R)
 
-    # bocd_binomial() returns a T x (T + 1) matrix:
-    # rows:    time t = 1, ..., T
-    # columns: RL = 0, ..., T
+    # Check RL posterior matrix format
     if (ncol(R) != T + 1) {
         stop(
             paste0(
@@ -120,7 +169,7 @@ make_RL_posterior_plot <- function(
         )
     }
 
-    # Remove the reset-state column, whose probability equals the hazard.
+    # Remove the reset-state column at RL = 0, whose probability equals the hazard.
     RL_posterior <- R[, -1, drop = FALSE]
 
     # RL_posterior is now T x T:
@@ -132,7 +181,7 @@ make_RL_posterior_plot <- function(
         posterior_probability = as.vector(t(RL_posterior))
     )
 
-    # Remove structurally 0 posterior run length probabilities.
+    # Remove structurally 0 posterior run length probabilities (RL > time).
     posterior_df <- posterior_df[
         posterior_df$run_length <= posterior_df$time,
     ]
@@ -189,6 +238,37 @@ make_RL_posterior_plot <- function(
 }
 
 
+#' Combine binomial observations and BOCD results in one plot
+#'
+#' Arranges the binomial data plot above the run length posterior heatmap,
+#' with a shared legend area. Requires ggplot2 and patchwork.
+#'
+#' @param N Numeric vector of trial counts.
+#' @param Y Numeric vector of success counts, same length as `N`.
+#' @param p Numeric vector of true success probabilities, same length as `N`.
+#' @param expected_p Numeric vector of posterior mean success probabilities,
+#'   same length as `N`, returned as `expected_posterior_p` by [bocd_binomial()].
+#' @param bocd_RL_posterior A T x (T + 1) matrix returned as `RL_posterior`
+#'   by [bocd_binomial()], where T is the length of `N`. Rows correspond to
+#'   observations and columns to run lengths 0, ..., T.
+#' @param changepoint Numeric vector of observation indices marking the first
+#'   observation of each new segment. Defaults to no markers.
+#'
+#' @return A patchwork object containing the data plot and posterior heatmap.
+#'
+#' @seealso [make_binomial_plot()], [make_RL_posterior_plot()]
+#'
+#' @examples
+#' N <- c(10, 10, 10)
+#' Y <- c(2, 3, 8)
+#' res <- bocd_binomial(Y, N, BinomialUnknownMean(1, 1), hazard = 0.01)
+#' make_bocd_plot(
+#'     N, Y, p = c(0.3, 0.3, 0.8),
+#'     expected_p = res$expected_posterior_p,
+#'     bocd_RL_posterior = res$RL_posterior, changepoint = 3
+#' )
+#'
+#' @export
 make_bocd_plot <- function(
     N,
     Y,
