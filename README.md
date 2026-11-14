@@ -91,7 +91,6 @@ Note on `RL_posterior`:
 ```math
 \begin{array}{c|ccccc}
  & r_t=0 & r_t=1 & r_t=2 & \cdots & r_t=T \\
-\hline
 t=1 & H & 1-H & 0 & \cdots & 0 \\
 t=2 & H & \ast & \ast & \cdots & 0 \\
 \vdots & \vdots & \vdots & \vdots & \ddots & \vdots \\
