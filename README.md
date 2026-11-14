@@ -12,11 +12,9 @@ $$
 
 where $Y_t, N_t$ are observed and can vary.
 
-This implementation specializes BOCD to binomial data because many real-world sequential data appears in the form of proportions or rates. This naturally creates many opportunities for applying changepoint detection on the underlying mean parameter.
-
 ![Simulated binomial data with changepoints](examples/simulated_data.png)
 
-Sometimes the data is noisy, making it difficult to identify changepoints by human eyes or have confidence in where exactly the changepoint lies. This is where BOCD becomes attractive because it offers quantitative evidence for these questions. Specifically, the framework in [Adams &amp; MacKay (2007)](https://arxiv.org/pdf/0710.3742) enables us to calculate the following quantities:
+Sometimes the data is noisy, making it difficult to identify changepoints by human eyes or have confidence in where exactly changepoints lie. This is where BOCD becomes attractive because it offers quantitative evidence for these questions. Specifically, the framework in [Adams &amp; MacKay (2007)](https://arxiv.org/pdf/0710.3742) enables us to compute the follows:
 
 - Posterior run length probability:
 
@@ -24,7 +22,7 @@ $$
 \mathbb{P}(r_t\mid y_{1:t}), \quad 0 \leq r_t \leq t
 $$
 
-We use $\mathbb{P}(r_t=1\mid y_{1:t})$ as the changepoint signal. It represents the evidence that supports $y_t$ starting a new run length segment. (Note: $r_t=0$ means the run length segment resets at $t$. A zero run length contains no data, so it has not taken into account $y_t$ to quantify evidence of changepoint at $t$. In our implementation, $\mathbb{P}(r_t=0\mid y_{1:t})$ always equals the constant hazard $H$.)
+We use $\mathbb{P}(r_t=1\mid y_{1:t})$ as the changepoint signal. It represents the evidence that supports $y_t$ starting a new run length segment. (Note: $r_t=0$ means the run length segment resets at $t$. A zero run length contains no data, so distribution $r_t|y_{1:t}$ has not taken into account $y_t$ to quantify evidence of changepoint at $t$. In our implementation, $\mathbb{P}(r_t=0\mid y_{1:t})$ always equals the constant hazard $H$.)
 
 - Posterior estimate of $p_t$:
 
@@ -50,6 +48,10 @@ p <- c(
     rep(0.5, 150) # 2nd changepoint at t=151
 )
 Y <- rbinom(T, N, p)
+
+hazard <- 0.01 # constant changepoint probability
+model <- BinomialUnknownMean(a0 = 1, b0 = 1) # an uninformative prior
+bocd_result <- bocd_binomial(Y, N, model, hazard)
 ```
 
 Result:
@@ -59,11 +61,9 @@ In this simulation, the run-length posterior has strong evidence at the two true
 
 ## Usage
 
-To run the binomial BOCD algorithm, a model needs to be initiated before calling the algorithm:
-
 ```r
 hazard <- 0.01
-model <- BinomialUnknownMean(a0 = 1, b0 = 1) # an uninformative prior
+model <- BinomialUnknownMean(a0 = 1, b0 = 1)
 bocd_result <- bocd_binomial(Y, N, model, hazard)
 ```
 
@@ -71,7 +71,7 @@ bocd_result <- bocd_binomial(Y, N, model, hazard)
 
 | Argument   | Description                                                                                                        |
 | :--------- | :----------------------------------------------------------------------------------------------------------------- |
-| `hazard`   | Constant changepoint hazard                                                                                        |
+| `hazard`   | Constant probability for a changepoint to occur, regardless how long the current segment has lasted.               |
 | `a0`, `b0` | Hyperparameters that characterize prior knowledge of $p$ before observing data: $p_0 \sim \mathrm{Beta}(a_0, b_0)$ |
 | `model`    | Beta-binomial model                                                                                                |
 | `Y`        | Vector of observed success counts                                                                                  |
@@ -181,15 +181,22 @@ The BOCD algorithm requires no additional packages. To execute, simply run
 
 ```r
 source("R/binomial_BOCD.R")
-source("R/utilities.R") # for plotting results
 ```
 
-To plot the results, install the following packages:
+To plot the results, install the following packages
 
 ```
 - ggplot2
 - patchwork
 ```
+
+and run
+
+```r
+source("R/utilities.R")
+```
+
+See [simulated_example.R](examples/simulated_example.R) for a simple demonstration.
 
 ## References
 
