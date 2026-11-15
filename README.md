@@ -113,8 +113,12 @@ $$
 The beta-binomial conjugate pair enables a closed-form expression for the posterior predictive probability
 
 $$
-\mathbb{P}(y_t|r_{t-1},y_{1:t-1}).
+\mathbb{P}(y_t|r_{t-1}=r,y_{1:t-1})=\binom{N_t}{y_t}\frac{B\left(a_{t-1}^{(r)}+y_t,b_{t-1}^{(r)}+N_t-y_t\right)}{B\left(a_{t-1}^{(r)}, b_{t-1}^{(r)}\right)},
 $$
+
+where
+
+$$a_{t-1}^{(r)} = a_0 + \sum_{i=t-r}^{t-1}y_i,\quad b_{t-1}^{(r)} = b_0 + \sum_{i=t-r}^{t-1}N_i-y_i.$$
 
 BOCD utilizes this information to recursively compute and update the posterior run length probability at any given $t$,
 
