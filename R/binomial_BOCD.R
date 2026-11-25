@@ -94,9 +94,11 @@ BinomialUnknownMean <- function(a0, b0) {
 #'
 #' @return A list with
 #'   \describe{
-#'     \item{RL_posterior}{T x (T + 1) matrix; row t is P(r_t | y_1:t)
-#'      for 0 < r_t <= t. The first column is always equal to `hazard`; ...}
-#'     \item{expected_posterior_p}{Numeric vector of length T; ...}
+#'     \item{RL_posterior}{T x (T + 1) matrix; row t is P(r_t | y_1:t) for
+#'       0 <= r_t <= t. The first column (r_t = 0) always equals `hazard`;
+#'       P(r_t = 1 | y_1:t) is the changepoint signal.}
+#'     \item{expected_posterior_p}{Numeric vector of length T; posterior mean
+#'       E[p_t | y_1:t], averaged over run lengths r_t >= 1.}
 #'   }
 #'
 #' @references Adams, R. P., & MacKay, D. J. (2007). Bayesian online
